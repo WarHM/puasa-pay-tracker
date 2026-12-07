@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Puasa Pay Tracker</title>
+<style>
+  :root {
+    --bg: #0f1b2d;
+    --card: #1a2a44;
+    --card-2: #21344f;
+    --text: #eaf1fb;
+    --muted: #93a5c4;
+    --accent: #f4b942;
+    --accent-dark: #d99e1f;
+    --green: #3ecf8e;
+    --red: #ff6b6b;
+    --line: #2c405f;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: linear-gradient(160deg, #0f1b2d 0%, #16263f 60%, #1b2c49 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px 64px;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 24px; }
+  header h1 { font-size: 1.7rem; letter-spacing: .5px; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--muted); margin-top: 6px; font-size: .95rem; }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .stat .label { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; }
+  .stat .value { font-size: 1.35rem; font-weight: 700; margin-top: 4px; }
+  .stat .sub { color: var(--muted); font-size: .82rem; margin-top: 2px; }
+  .stat .value.green { color: var(--green); }
+  .stat .value.red { color: var(--red); }
+  .stat .value.gold { color: var(--accent); }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 20px;
+  }
+  .panel h2 { font-size: 1.05rem; margin-bottom: 12px; color: var(--accent); }
+
+  form.add-form {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.grow { flex: 1 1 200px; }
+  label { font-size: .78rem; color: var(--muted); }
+  input, select {
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: .95rem;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  button {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: .92rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #221a00;
+    transition: filter .15s;
+  }
+  button:hover { filter: brightness(1.1); }
+  button.secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--line); }
+  button.danger-ghost { background: transparent; color: var(--red); padding: 6px 8px; }
+  button.ghost { background: transparent; color: var(--muted); padding: 6px 8px; font-weight: 500; }
+
+  .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+  .toolbar .right { display: flex; gap: 8px; align-items: center; }
+
+  .lady {
+    background: var(--card-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .lady-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .avatar {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #e07a5f);
+    color: #2a1c00; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .lady-name { font-weight: 600; font-size: 1.02rem; flex: 1; min-width: 120px; }
+  .badge { font-size: .72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; letter-spacing: .04em; }
+  .badge.paid { background: rgba(62,207,142,.15); color: var(--green); }
+  .badge.partial { background: rgba(244,185,66,.15); color: var(--accent); }
+  .badge.unpaid { background: rgba(255,107,107,.15); color: var(--red); }
+
+  .days-line { font-size: 1.05rem; font-weight: 600; margin: 10px 0 8px; }
+  .days-line .due { color: var(--red); }
+  .days-line .done { color: var(--green); }
+  .money-line { font-size: .85rem; color: var(--muted); margin: -4px 0 8px; }
+  .bar { height: 6px; background: #16263f; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+  .bar > div { height: 100%; background: linear-gradient(90deg, var(--green), #5fe0a5); border-radius: 999px; transition: width .3s; }
+
+  .pay-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: baseline; margin: 6px 0 10px; }
+  .pay-row input {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    padding: 4px 2px;
+    font-size: .85rem;
+    color: var(--text);
+  }
+  .pay-row input::placeholder { color: #5d7191; }
+  .pay-row input:focus { border-color: var(--accent); }
+  .pay-row input[type="number"]::-webkit-inner-spin-button,
+  .pay-row input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .pay-row input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+  .pay-row input[type="date"] { color-scheme: dark; font-size: .8rem; }
+  .pay-row .days { width: 62px; }
+  .pay-row .date { width: 108px; color: var(--muted); }
+  .pay-row .note { flex: 1 1 110px; }
+  .pay-row button {
+    background: transparent;
+    color: var(--accent);
+    border-radius: 0;
+    padding: 4px 2px;
+    font-weight: 600;
+    font-size: .85rem;
+  }
+  .pay-row button:hover { filter: none; text-decoration: underline; }
+
+  ul.pays { list-style: none; }
+  ul.pays li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 0; border-top: 1px dashed var(--line);
+    font-size: .86rem;
+  }
+  ul.pays li .p-days { color: var(--green); font-weight: 600; min-width: 90px; }
+  ul.pays li .p-date { color: var(--muted); min-width: 84px; }
+  ul.pays li .p-note { color: var(--muted); flex: 1; }
+
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; font-size: .95rem; }
+  .empty .moon { font-size: 2rem; margin-bottom: 8px; }
+
+  .table-scroll { overflow-x: auto; }
+  table.stats-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .stats-table th { text-align: left; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .stats-table td { padding: 8px 10px; border-bottom: 1px solid #223751; white-space: nowrap; }
+  .stats-table .s-name { font-weight: 600; }
+  .stats-table .s-green { color: var(--green); }
+  .stats-table .s-red { color: var(--red); }
+  .stats-table .s-prog { min-width: 130px; }
+  .stats-table .s-prog span { font-size: .78rem; color: var(--muted); }
+  .mini-bar { height: 5px; background: #16263f; border-radius: 999px; overflow: hidden; margin-bottom: 4px; min-width: 70px; }
+  .mini-bar > div { height: 100%; background: linear-gradient(90deg, var(--green), #5fe0a5); }
+  .total-row td { font-weight: 700; border-bottom: none; }
+
+  .actions { display: flex; gap: 4px; margin-left: auto; }
+
+  footer { text-align: center; color: var(--muted); font-size: .78rem; margin-top: 28px; }
+
+  .share-desc { color: var(--muted); font-size: .9rem; margin-bottom: 10px; }
+  .link-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .link-row input { flex: 1 1 320px; font-size: .85rem; color: var(--muted); }
+  .sync-ok { color: var(--green); } .sync-fail { color: var(--red); }
+  .sync-syncing { color: var(--accent); } .sync-off { color: var(--muted); }
+  .share-actions { display: flex; gap: 8px; }
+  #view-banner { text-align: center; margin-bottom: 16px; }
+  .view-badge { display: inline-block; background: rgba(62,207,142,.12); color: var(--green); font-size: .78rem; font-weight: 700; padding: 4px 12px; border-radius: 999px; letter-spacing: .04em; }
+  #view-updated { color: var(--muted); font-size: .8rem; margin-left: 8px; }
+  body.view-only .admin-only, body.view-only .actions, body.view-only .pay-row, body.view-only .p-del { display: none !important; }
+
+  @media (max-width: 620px) {
+    .cards { grid-template-columns: 1fr 1fr; }
+    .stat:first-child { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌙 Puasa <span>Pay</span> Tracker</h1>
+    <p>Track how many days each lady has paid for — saved automatically in this browser.</p>
+  </header>
+
+  <div id="view-banner" hidden><span class="view-badge">VIEW ONLY</span><span id="view-updated"></span></div>
+
+  <div class="cards">
+    <div class="stat">
+      <div class="label">Days paid</div>
+      <div class="value green" id="stat-collected">–</div>
+      <div class="sub" id="stat-collected-sub"></div>
+    </div>
+    <div class="stat">
+      <div class="label">Days outstanding</div>
+      <div class="value red" id="stat-due">–</div>
+      <div class="sub" id="stat-due-sub"></div>
+    </div>
+    <div class="stat">
+      <div class="label">Total days expected</div>
+      <div class="value gold" id="stat-total">–</div>
+      <div class="sub" id="stat-total-sub"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="stats-panel" hidden>
+    <h2>📊 Statistics per lady</h2>
+    <div class="table-scroll"><table class="stats-table" id="stats-table"></table></div>
+  </div>
+
+  <div class="panel admin-only">
+    <h2>＋ Add a lady</h2>
+    <form class="add-form" id="add-form">
+      <div class="field grow">
+        <label for="f-name">Name</label>
+        <input id="f-name" placeholder="e.g. Siti" required maxlength="40" />
+      </div>
+      <div class="field">
+        <label for="f-days">Total days</label>
+        <input id="f-days" type="number" min="1" step="1" placeholder="e.g. 26" required style="width:110px" />
+      </div>
+      <div class="field">
+        <label for="f-rate">Price/day (optional)</label>
+        <input id="f-rate" type="number" min="0" step="0.01" placeholder="0.00" style="width:130px" />
+      </div>
+      <button type="submit">Add</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <h2 style="margin:0">👥 Ladies</h2>
+      <div class="right admin-only">
+        <select id="currency" title="Currency">
+          <option value="RM">RM</option>
+          <option value="Rp">Rp</option>
+          <option value="$">$</option>
+          <option value="€">€</option>
+        </select>
+        <button class="secondary" id="btn-export">Export</button>
+        <button class="secondary" id="btn-import">Import</button>
+        <input type="file" id="import-file" accept="application/json" hidden />
+      </div>
+    </div>
+    <div id="list"></div>
+  </div>
+
+  <div class="panel admin-only" id="share-panel">
+    <h2>🔗 Share with the ladies</h2>
+    <div id="share-body"></div>
+  </div>
+
+  <footer>Data is stored locally in your browser (localStorage) and synced to the cloud when sharing is on. Use Export for a backup.</footer>
+</div>
+
+<script>
+(() => {
+  const KEY = 'puasa-pay-tracker-v2';
+  let state = load();
+  const TEXTDB = 'https://textdb.online';
+  const viewKey = (new URLSearchParams(location.search).get('v') || '').trim();
+  const viewOnly = /^[0-9a-zA-Z_-]{6,60}$/.test(viewKey);
+  if (viewOnly) document.body.classList.add('view-only');
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { console.warn('load failed', e); }
+    return { currency: 'RM', ladies: [] };
+  }
+  function save() {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    if (!viewOnly) schedulePush();
+  }
+
+  // ---------- cloud sync ----------
+  let syncState = 'off', lastSync = null, pushTimer = null;
+  function randKey() {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789';
+    const buf = new Uint32Array(28);
+    crypto.getRandomValues(buf);
+    let s = '';
+    for (const n of buf) s += abc[n % abc.length];
+    return s;
+  }
+  function schedulePush() {
+    if (!state.shareKey) return;
+    clearTimeout(pushTimer);
+    syncState = 'syncing';
+    renderShare();
+    pushTimer = setTimeout(pushCloud, 1500);
+  }
+  async function pushCloud() {
+    if (!state.shareKey) return;
+    state.updatedAt = new Date().toISOString();
+    localStorage.setItem(KEY, JSON.stringify(state));
+    syncState = 'syncing'; renderShare();
+    try {
+      const r = await fetch(TEXTDB + '/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ key: state.shareKey, value: JSON.stringify(state) })
+      });
+      const j = await r.json();
+      if (j.status === 1) { syncState = 'ok'; lastSync = new Date(); }
+      else syncState = 'fail';
+    } catch (e) { syncState = 'fail'; }
+    renderShare();
+  }
+  async function pullCloud(key) {
+    try {
+      const r = await fetch(TEXTDB + '/' + key + '?t=' + Date.now(), { cache: 'no-store' });
+      const t = await r.text();
+      if (!t) return null;
+      const d = JSON.parse(t);
+      return Array.isArray(d.ladies) ? d : null;
+    } catch (e) { return null; }
+  }
+  function syncLabel() {
+    if (syncState === 'syncing') return 'Syncing…';
+    if (syncState === 'ok') return 'Synced ' + (lastSync ? lastSync.toLocaleTimeString() : '');
+    if (syncState === 'fail') return 'Offline — will retry on next change';
+    return 'Not synced yet';
+  }
+  function extractKey(input) {
+    const m = String(input).match(/[?&]v=([0-9a-zA-Z_-]{6,60})/);
+    if (m) return m[1];
+    const m2 = String(input).trim().match(/^([0-9a-zA-Z_-]{6,60})$/);
+    return m2 ? m2[1] : null;
+  }
+  function renderShare() {
+    const el = document.getElementById('share-body');
+    if (!el || viewOnly) return;
+    if (!state.shareKey) {
+      el.innerHTML = '<p class="share-desc">Publish a <b>read-only</b> page so the ladies can watch progress from their phones. Your PC stays the master copy — every change you make is synced automatically.</p><button id="btn-share-create">Create share link</button>';
+      document.getElementById('btn-share-create').onclick = async () => {
+        state.shareKey = randKey();
+        localStorage.setItem(KEY, JSON.stringify(state));
+        await pushCloud();
+      };
+    } else {
+      const link = location.origin + location.pathname + '?v=' + state.shareKey;
+      el.innerHTML = `
+        <div class="link-row">
+          <input id="share-link" readonly value="${esc(link)}" />
+          <button class="secondary" id="btn-copy">Copy link</button>
+          <button class="secondary" id="btn-push">Sync now</button>
+          <span class="sync-${syncState}">${syncLabel()}</span>
+        </div>
+        <div class="share-actions">
+          <button class="ghost" id="btn-restore">Restore from cloud…</button>
+          <button class="danger-ghost" id="btn-unshare">Disable sharing</button>
+        </div>`;
+      document.getElementById('btn-copy').onclick = async e => {
+        try { await navigator.clipboard.writeText(link); e.target.textContent = 'Copied ✓'; setTimeout(() => e.target.textContent = 'Copy link', 1500); }
+        catch (_) { document.getElementById('share-link').select(); document.execCommand('copy'); }
+      };
+      document.getElementById('btn-push').onclick = () => pushCloud();
+      document.getElementById('btn-restore').onclick = async () => {
+        const input = prompt('Paste your share link (or key) to load data from the cloud:');
+        if (!input) return;
+        const k = extractKey(input);
+        if (!k) return alert('Could not find a key in that link.');
+        const d = await pullCloud(k);
+        if (!d) return alert('No cloud data found for that key.');
+        if (confirm('Replace this device\'s data with the cloud copy?')) {
+          state = d; state.shareKey = k;
+          localStorage.setItem(KEY, JSON.stringify(state));
+          render();
+        }
+      };
+      document.getElementById('btn-unshare').onclick = async () => {
+        if (!confirm('Disable sharing? The public link will stop working.')) return;
+        try {
+          await fetch(TEXTDB + '/update', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ key: state.shareKey, value: '' }) });
+        } catch (e) {}
+        delete state.shareKey;
+        save();
+        syncState = 'off';
+        renderShare();
+      };
+    }
+  }
+
+  const fmtMoney = n => {
+    const v = Number(n) || 0;
+    return state.currency + ' ' + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const daysOf = l => (l.payments || []).reduce((s, p) => s + (Number(p.days) || 0), 0);
+  const hasRate = l => Number(l.rate) > 0;
+  const dayWord = n => n === 1 ? 'day' : 'days';
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  const listEl = document.getElementById('list');
+
+  function renderStats() {
+    const panel = document.getElementById('stats-panel');
+    if (!state.ladies.length) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const anyRate = state.ladies.some(hasRate);
+    let tDays = 0, tPaid = 0, tPayCount = 0, tPaidMoney = 0, tTotalMoney = 0;
+    const rows = state.ladies.map(l => {
+      const paid = daysOf(l);
+      const total = Number(l.days) || 0;
+      const due = Math.max(total - paid, 0);
+      const pct = total > 0 ? Math.min(Math.round(paid / total * 100), 100) : 0;
+      tDays += total; tPaid += paid; tPayCount += (l.payments || []).length;
+      let paidCell = '–', balCell = '–';
+      if (hasRate(l)) {
+        paidCell = fmtMoney(paid * l.rate);
+        balCell = fmtMoney(due * l.rate);
+        tPaidMoney += paid * l.rate; tTotalMoney += total * l.rate;
+      }
+      return `<tr>
+        <td class="s-name">${esc(l.name)}</td>
+        <td>${(l.payments || []).length}</td>
+        <td>${paid} / ${total}</td>
+        <td>${due}</td>
+        <td class="s-prog"><div class="mini-bar"><div style="width:${pct}%"></div></div><span>${pct}%</span></td>
+        ${anyRate ? `<td class="s-green">${paidCell}</td><td class="s-red">${balCell}</td>` : ''}
+      </tr>`;
+    }).join('');
+    const tDue = Math.max(tDays - tPaid, 0);
+    const tPct = tDays > 0 ? Math.min(Math.round(tPaid / tDays * 100), 100) : 0;
+    document.getElementById('stats-table').innerHTML = `
+      <thead><tr>
+        <th>Lady</th><th>Entries</th><th>Days paid</th><th>Outstanding</th><th>Progress</th>
+        ${anyRate ? '<th>Paid</th><th>Balance</th>' : ''}
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr class="total-row">
+        <td>Total</td>
+        <td>${tPayCount}</td>
+        <td>${tPaid} / ${tDays}</td>
+        <td>${tDue}</td>
+        <td class="s-prog"><div class="mini-bar"><div style="width:${tPct}%"></div></div><span>${tPct}%</span></td>
+        ${anyRate ? `<td class="s-green">${fmtMoney(tPaidMoney)}</td><td class="s-red">${fmtMoney(Math.max(tTotalMoney - tPaidMoney, 0))}</td>` : ''}
+      </tr></tfoot>`;
+  }
+
+  function render() {
+    // stats
+    let totalDays = 0, paidDays = 0, totalMoney = 0, paidMoney = 0;
+    state.ladies.forEach(l => {
+      totalDays += Number(l.days) || 0;
+      paidDays += daysOf(l);
+      if (hasRate(l)) {
+        totalMoney += (Number(l.days) || 0) * l.rate;
+        paidMoney += daysOf(l) * l.rate;
+      }
+    });
+    const dueDays = Math.max(totalDays - paidDays, 0);
+    document.getElementById('stat-collected').textContent = paidDays + ' / ' + totalDays;
+    document.getElementById('stat-due').textContent = dueDays + ' ' + dayWord(dueDays);
+    document.getElementById('stat-total').textContent = totalDays + ' ' + dayWord(totalDays);
+    if (totalMoney > 0) {
+      document.getElementById('stat-collected-sub').textContent = fmtMoney(paidMoney);
+      document.getElementById('stat-due-sub').textContent = fmtMoney(Math.max(totalMoney - paidMoney, 0));
+      document.getElementById('stat-total-sub').textContent = fmtMoney(totalMoney);
+    } else {
+      ['stat-collected-sub', 'stat-due-sub', 'stat-total-sub'].forEach(id => document.getElementById(id).textContent = '');
+    }
+    document.getElementById('currency').value = state.currency;
+    renderStats();
+    if (viewOnly) {
+      document.getElementById('view-updated').textContent =
+        state.updatedAt ? 'Last updated: ' + new Date(state.updatedAt).toLocaleString() : '';
+    }
+
+    if (!state.ladies.length) {
+      listEl.innerHTML = '<div class="empty"><div class="moon">🌙</div>' +
+        (viewOnly ? 'No records published yet — please check back soon.'
+                  : 'No one added yet. Add the first lady above.') + '</div>';
+      return;
+    }
+
+    listEl.innerHTML = state.ladies.map((l, i) => {
+      const paid = daysOf(l);
+      const due = Math.max((Number(l.days) || 0) - paid, 0);
+      const pct = l.days > 0 ? Math.min(paid / l.days * 100, 100) : (paid > 0 ? 100 : 0);
+      const status = due <= 0 ? ['paid', 'PAID'] : paid > 0 ? ['partial', 'PARTIAL'] : ['unpaid', 'UNPAID'];
+      const initials = (l.name.trim()[0] || '?').toUpperCase();
+      const moneyLine = hasRate(l)
+        ? `<div class="money-line">${fmtMoney(l.rate)}/day · Paid ${fmtMoney(paid * l.rate)} · Balance ${fmtMoney(due * l.rate)}</div>`
+        : '';
+      const pays = (l.payments || []).map((p, j) =>
+        `<li>
+           <span class="p-days">+${p.days} ${dayWord(p.days)}</span>
+           <span class="p-date">${esc(p.date || '')}</span>
+           <span class="p-note">${esc(p.note || '')}</span>
+           <button class="danger-ghost p-del" data-act="del-pay" data-i="${i}" data-j="${j}" title="Delete payment">✕</button>
+         </li>`).join('');
+      return `
+      <div class="lady">
+        <div class="lady-head">
+          <div class="avatar">${esc(initials)}</div>
+          <div class="lady-name">${esc(l.name)}</div>
+          <span class="badge ${status[0]}">${status[1]}</span>
+          <div class="actions">
+            <button class="ghost" data-act="edit" data-i="${i}" title="Edit total days">✎ days</button>
+            <button class="danger-ghost" data-act="del" data-i="${i}" title="Remove">🗑</button>
+          </div>
+        </div>
+        <div class="days-line">
+          <span class="done">${paid}</span> / ${l.days} ${dayWord(l.days)} paid
+          ${due > 0 ? `<span style="color:var(--muted);font-weight:400"> · <span class="due">${due} ${dayWord(due)} outstanding</span></span>` : ''}
+        </div>
+        ${moneyLine}
+        <div class="bar"><div style="width:${pct}%"></div></div>
+        <form class="pay-row" data-i="${i}">
+          <input class="days" type="number" name="days" min="1" step="1" placeholder="days" required />
+          <input class="date" type="date" name="date" value="${today()}" />
+          <input class="note" type="text" name="note" placeholder="note" maxlength="60" />
+          <button type="submit">＋ record</button>
+        </form>
+        ${pays ? `<ul class="pays">${pays}</ul>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  // add lady
+  document.getElementById('add-form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (viewOnly) return;
+    const name = document.getElementById('f-name').value.trim();
+    const days = parseInt(document.getElementById('f-days').value, 10);
+    const rateRaw = document.getElementById('f-rate').value;
+    if (!name || !(days >= 1)) return;
+    const rate = rateRaw === '' ? 0 : parseFloat(rateRaw);
+    if (rate < 0 || isNaN(rate)) return;
+    state.ladies.push({ name, days, rate, payments: [] });
+    save(); render();
+    e.target.reset();
+    document.getElementById('f-name').focus();
+  });
+
+  // currency
+  document.getElementById('currency').addEventListener('change', e => {
+    if (viewOnly) return;
+    state.currency = e.target.value; save(); render();
+  });
+
+  // delegated actions
+  listEl.addEventListener('click', e => {
+    if (viewOnly) return;
+    const btn = e.target.closest('button[data-act]');
+    if (!btn) return;
+    const i = +btn.dataset.i, j = +btn.dataset.j;
+    const act = btn.dataset.act;
+    if (act === 'del') {
+      if (confirm(`Remove ${state.ladies[i].name} and all her payments?`)) {
+        state.ladies.splice(i, 1); save(); render();
+      }
+    } else if (act === 'del-pay') {
+      state.ladies[i].payments.splice(j, 1); save(); render();
+    } else if (act === 'edit') {
+      const v = prompt('New total days for ' + state.ladies[i].name + ':', state.ladies[i].days);
+      if (v !== null) {
+        const n = parseInt(v, 10);
+        if (n >= 1) { state.ladies[i].days = n; save(); render(); }
+        else alert('Please enter a whole number of 1 or more.');
+      }
+    }
+  });
+
+  // record payment
+  listEl.addEventListener('submit', e => {
+    const form = e.target.closest('form.pay-row');
+    if (!form) return;
+    e.preventDefault();
+    if (viewOnly) return;
+    const i = +form.dataset.i;
+    const days = parseInt(form.days.value, 10);
+    if (!(days >= 1)) return;
+    state.ladies[i].payments.push({ days, date: form.date.value || today(), note: form.note.value.trim() });
+    save(); render();
+  });
+
+  // export / import
+  document.getElementById('btn-export').addEventListener('click', () => {
+    if (viewOnly) return;
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'puasa-pay-' + today() + '.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  const fileEl = document.getElementById('import-file');
+  document.getElementById('btn-import').addEventListener('click', () => fileEl.click());
+  fileEl.addEventListener('change', () => {
+    if (viewOnly) return;
+    const f = fileEl.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const data = JSON.parse(r.result);
+        if (!Array.isArray(data.ladies)) throw new Error('bad format');
+        if (confirm('Replace current data with the imported file?')) {
+          state = { currency: data.currency || 'RM', ladies: data.ladies };
+          save(); render();
+        }
+      } catch (err) { alert('Import failed: ' + err.message); }
+      fileEl.value = '';
+    };
+    r.readAsText(f);
+  });
+
+  (async function init() {
+    if (viewOnly) {
+      document.getElementById('view-banner').hidden = false;
+      const d = await pullCloud(viewKey);
+      if (d) state = d;
+      render();
+      setInterval(async () => {
+        const fresh = await pullCloud(viewKey);
+        if (fresh) { state = fresh; render(); }
+      }, 60000);
+    } else {
+      render();
+      renderShare();
+      if (state.shareKey) pushCloud(); // heartbeat: keeps cloud copy fresh and record alive
+    }
+  })();
+})();
+</script>
+</body>
+</html>
