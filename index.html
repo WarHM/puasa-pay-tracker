@@ -517,13 +517,18 @@
       const moneyLine = hasRate(l)
         ? `<div class="money-line">${fmtMoney(l.rate)}/day · Paid ${fmtMoney(paid * l.rate)} · Balance ${fmtMoney(due * l.rate)}</div>`
         : '';
-      const pays = (l.payments || []).map((p, j) =>
-        `<li>
-           <span class="p-days">+${p.days} ${dayWord(p.days)}</span>
+      let acc = 0;
+      const pays = (l.payments || []).map((p, j) => {
+        const d = Number(p.days) || 0;
+        const from = acc + 1; acc += d;
+        const range = d === 1 ? `Day ${from}` : `Day ${from}–${acc}`;
+        return `<li>
+           <span class="p-days">+${d} ${dayWord(d)} · ${range}</span>
            <span class="p-date">${esc(p.date || '')}</span>
            <span class="p-note">${esc(p.note || '')}</span>
            <button class="danger-ghost p-del" data-act="del-pay" data-i="${i}" data-j="${j}" title="Delete payment">✕</button>
-         </li>`).join('');
+         </li>`;
+      }).join('');
       return `
       <div class="lady">
         <div class="lady-head">
@@ -542,10 +547,10 @@
         ${moneyLine}
         <div class="bar"><div style="width:${pct}%"></div></div>
         <form class="pay-row" data-i="${i}">
-          <input class="days" type="number" name="days" min="1" step="1" placeholder="days" required />
+          <input class="days" type="number" name="days" min="1" step="1" placeholder="1" />
           <input class="date" type="date" name="date" value="${today()}" />
           <input class="note" type="text" name="note" placeholder="note" maxlength="60" />
-          <button type="submit">＋ record</button>
+          <button type="submit" title="Leave days empty — one tap marks one more day as paid">✓ record</button>
         </form>
         ${pays ? `<ul class="pays">${pays}</ul>` : ''}
       </div>`;
@@ -604,7 +609,7 @@
     e.preventDefault();
     if (viewOnly) return;
     const i = +form.dataset.i;
-    const days = parseInt(form.days.value, 10);
+    const days = parseInt(form.days.value, 10) || 1; // empty = one day, one tap
     if (!(days >= 1)) return;
     state.ladies[i].payments.push({ days, date: form.date.value || today(), note: form.note.value.trim() });
     save(); render();
